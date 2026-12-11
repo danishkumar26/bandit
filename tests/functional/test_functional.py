@@ -229,6 +229,19 @@ class FunctionalTests(testtools.TestCase):
         }
         self.check_example("imports.py", expect)
 
+    def test_imports_combined(self):
+        """Test every blacklisted module in a combined import is reported.
+
+        Regression test: `import subprocess, pickle` used to report only the
+        first matching blacklist entry (B403), silently dropping B404 for
+        subprocess. Both import orders must be flagged.
+        """
+        expect = {
+            "SEVERITY": {"UNDEFINED": 0, "LOW": 4, "MEDIUM": 0, "HIGH": 0},
+            "CONFIDENCE": {"UNDEFINED": 0, "LOW": 0, "MEDIUM": 0, "HIGH": 4},
+        }
+        self.check_example("imports-combined.py", expect)
+
     def test_imports_using_importlib(self):
         """Test for dangerous imports using importlib."""
         expect = {

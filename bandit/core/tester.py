@@ -53,55 +53,59 @@ class BanditTester:
                     result = test(context)
 
                 if result is not None:
-                    nosec_tests_to_skip = self._get_nosecs_from_contexts(
-                        temp_context, test_result=result
-                    )
+                    # One test may report several issues for a single node
+                    # (e.g. `import subprocess, pickle` matches both B403
+                    # and B404). Normalize a single issue or a list of them.
+                    items = result if isinstance(result, list) else [result]
+                    for item in items:
+                        nosec_tests_to_skip = self._get_nosecs_from_contexts(
+                            temp_context, test_result=item
+                        )
 
-                    if isinstance(temp_context["filename"], bytes):
-                        result.fname = temp_context["filename"].decode("utf-8")
-                    else:
-                        result.fname = temp_context["filename"]
-                    result.fdata = temp_context["file_data"]
+                        filename = temp_context["filename"]
+                        if isinstance(filename, bytes):
+                            item.fname = filename.decode("utf-8")
+                        else:
+                            item.fname = filename
+                        item.fdata = temp_context["file_data"]
 
-                    if result.lineno is None:
-                        result.lineno = temp_context["lineno"]
-                    if result.linerange == []:
-                        result.linerange = temp_context["linerange"]
-                    if result.col_offset == -1:
-                        result.col_offset = temp_context["col_offset"]
-                    result.end_col_offset = temp_context.get(
-                        "end_col_offset", 0
-                    )
-                    result.test = name
-                    if result.test_id == "":
-                        result.test_id = test._test_id
+                        if item.lineno is None:
+                            item.lineno = temp_context["lineno"]
+                        if item.linerange == []:
+                            item.linerange = temp_context["linerange"]
+                        if item.col_offset == -1:
+                            item.col_offset = temp_context["col_offset"]
+                        item.end_col_offset = temp_context.get(
+                            "end_col_offset", 0
+                        )
+                        item.test = name
+                        if item.test_id == "":
+                            item.test_id = test._test_id
 
-                    # don't skip the test if there was no nosec comment
-                    if nosec_tests_to_skip is not None:
-                        # If the set is empty then it means that nosec was
-                        # used without test number -> update nosecs counter.
-                        # If the test id is in the set of tests to skip,
-                        # log and increment the skip by test count.
-                        if not nosec_tests_to_skip:
-                            LOG.debug("skipped, nosec without test number")
-                            self.metrics.note_nosec()
-                            continue
-                        if result.test_id in nosec_tests_to_skip:
-                            LOG.debug(
-                                f"skipped, nosec for test {result.test_id}"
-                            )
-                            self.metrics.note_skipped_test()
-                            continue
+                        # don't skip the test if there was no nosec comment
+                        if nosec_tests_to_skip is not None:
+                            # Empty set: nosec without a test number.
+                            # Test id in set: skip this issue.
+                            if not nosec_tests_to_skip:
+                                LOG.debug("skipped, nosec without test number")
+                                self.metrics.note_nosec()
+                                continue
+                            if item.test_id in nosec_tests_to_skip:
+                                LOG.debug(
+                                    f"skipped, nosec for test {item.test_id}"
+                                )
+                                self.metrics.note_skipped_test()
+                                continue
 
-                    self.results.append(result)
+                        self.results.append(item)
 
-                    LOG.debug("Issue identified by %s: %s", name, result)
-                    sev = constants.RANKING.index(result.severity)
-                    val = constants.RANKING_VALUES[result.severity]
-                    scores["SEVERITY"][sev] += val
-                    con = constants.RANKING.index(result.confidence)
-                    val = constants.RANKING_VALUES[result.confidence]
-                    scores["CONFIDENCE"][con] += val
+                        LOG.debug("Issue identified by %s: %s", name, item)
+                        sev = constants.RANKING.index(item.severity)
+                        val = constants.RANKING_VALUES[item.severity]
+                        scores["SEVERITY"][sev] += val
+                        con = constants.RANKING.index(item.confidence)
+                        val = constants.RANKING_VALUES[item.confidence]
+                        scores["CONFIDENCE"][con] += val
                 else:
                     nosec_tests_to_skip = self._get_nosecs_from_contexts(
                         temp_context
