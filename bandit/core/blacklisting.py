@@ -65,8 +65,11 @@ def blacklist(context, config):
             if context.node.module is not None:
                 prefix = context.node.module + "."
 
+        results = []
         for check in blacklists[node_type]:
             for name in context.node.names:
                 for qn in check["qualnames"]:
                     if (prefix + name.name).startswith(qn):
-                        return report_issue(check, name.name)
+                        results.append(report_issue(check, name.name))
+        if results:
+            return results
