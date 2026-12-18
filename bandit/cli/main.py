@@ -81,7 +81,21 @@ def _init_extensions():
     return ext_loader.MANAGER
 
 
-def _log_option_source(default_val, arg_val, ini_val, option_name):
+def _cli_given_dests(parser):
+    """Destinations of options typed on the command line.
+
+    argparse cannot tell a typed value that equals the parser default from
+    "not passed", so a .bandit ini file would silently override a typed
+    value like `-f txt` when the default is also `txt`.
+    """
+    given = set()
+    for action in parser._actions:
+        if any(option in sys.argv for option in action.option_strings):
+            given.add(action.dest)
+    return given
+
+
+def _log_option_source(default_val, arg_val, ini_val, option_name, cli_dests):
     """It's useful to show the source of each option."""
     # When default value is not defined, arg_val and ini_val is deterministic
     if default_val is None:
@@ -93,6 +107,10 @@ def _log_option_source(default_val, arg_val, ini_val, option_name):
             return ini_val
         else:
             return None
+    # A value typed on the command line wins even when it equals the parser
+    # default: `-f txt` must stay `txt` although `txt` is also the default.
+    if option_name in cli_dests:
+        return arg_val
     # No value passed to command line and default value is used
     elif default_val == arg_val:
         return ini_val if ini_val else arg_val
@@ -426,6 +444,7 @@ def main():
     parser.epilog = dedent_text + f"\t{plugin_list}"
 
     # setup work - parse arguments, and initialize BanditManager
+    cli_dests = _cli_given_dests(parser)
     args = parser.parse_args()
     # Check if `--msg-template` is not present without custom formatter
     if args.output_format != "custom" and args.msg_template is not None:
@@ -462,28 +481,32 @@ def main():
             parser.get_default("configfile"),
             args.config_file,
             ini_options.get("configfile"),
-            "config file",
+            "configfile",
+            cli_dests,
         )
 
         args.excluded_paths = _log_option_source(
             parser.get_default("excluded_paths"),
             args.excluded_paths,
             ini_options.get("exclude"),
-            "excluded paths",
+            "excluded_paths",
+            cli_dests,
         )
 
         args.skips = _log_option_source(
             parser.get_default("skips"),
             args.skips,
             ini_options.get("skips"),
-            "skipped tests",
+            "skips",
+            cli_dests,
         )
 
         args.tests = _log_option_source(
             parser.get_default("tests"),
             args.tests,
             ini_options.get("tests"),
-            "selected tests",
+            "tests",
+            cli_dests,
         )
 
         ini_targets = ini_options.get("targets")
@@ -494,7 +517,8 @@ def main():
             parser.get_default("targets"),
             args.targets,
             ini_targets,
-            "selected targets",
+            "targets",
+            cli_dests,
         )
 
         # TODO(tmcpeak): any other useful options to pass from .bandit?
@@ -503,21 +527,24 @@ def main():
             parser.get_default("recursive"),
             args.recursive,
             ini_options.get("recursive"),
-            "recursive scan",
+            "recursive",
+            cli_dests,
         )
 
         args.agg_type = _log_option_source(
             parser.get_default("agg_type"),
             args.agg_type,
             ini_options.get("aggregate"),
-            "aggregate output type",
+            "agg_type",
+            cli_dests,
         )
 
         args.context_lines = _log_option_source(
             parser.get_default("context_lines"),
             args.context_lines,
             int(ini_options.get("number") or 0) or None,
-            "max code lines output for issue",
+            "context_lines",
+            cli_dests,
         )
 
         args.profile = _log_option_source(
@@ -525,76 +552,87 @@ def main():
             args.profile,
             ini_options.get("profile"),
             "profile",
+            cli_dests,
         )
 
         args.severity = _log_option_source(
             parser.get_default("severity"),
             args.severity,
             ini_options.get("level"),
-            "severity level",
+            "severity",
+            cli_dests,
         )
 
         args.confidence = _log_option_source(
             parser.get_default("confidence"),
             args.confidence,
             ini_options.get("confidence"),
-            "confidence level",
+            "confidence",
+            cli_dests,
         )
 
         args.output_format = _log_option_source(
             parser.get_default("output_format"),
             args.output_format,
             ini_options.get("format"),
-            "output format",
+            "output_format",
+            cli_dests,
         )
 
         args.msg_template = _log_option_source(
             parser.get_default("msg_template"),
             args.msg_template,
             ini_options.get("msg-template"),
-            "output message template",
+            "msg_template",
+            cli_dests,
         )
 
         args.output_file = _log_option_source(
             parser.get_default("output_file"),
             args.output_file,
             ini_options.get("output"),
-            "output file",
+            "output_file",
+            cli_dests,
         )
 
         args.verbose = _log_option_source(
             parser.get_default("verbose"),
             args.verbose,
             ini_options.get("verbose"),
-            "output extra information",
+            "verbose",
+            cli_dests,
         )
 
         args.debug = _log_option_source(
             parser.get_default("debug"),
             args.debug,
             ini_options.get("debug"),
-            "debug mode",
+            "debug",
+            cli_dests,
         )
 
         args.quiet = _log_option_source(
             parser.get_default("quiet"),
             args.quiet,
             ini_options.get("quiet"),
-            "silent mode",
+            "quiet",
+            cli_dests,
         )
 
         args.ignore_nosec = _log_option_source(
             parser.get_default("ignore_nosec"),
             args.ignore_nosec,
             ini_options.get("ignore-nosec"),
-            "do not skip lines with # nosec",
+            "ignore_nosec",
+            cli_dests,
         )
 
         args.baseline = _log_option_source(
             parser.get_default("baseline"),
             args.baseline,
             ini_options.get("baseline"),
-            "path of a baseline report",
+            "baseline",
+            cli_dests,
         )
 
     try:

@@ -138,7 +138,7 @@ class BanditCLIMainTests(testtools.TestCase):
             self.assertEqual(
                 arg_val,
                 bandit._log_option_source(
-                    default_val, arg_val, ini_val, option_name
+                    default_val, arg_val, ini_val, option_name, set()
                 ),
             )
 
@@ -150,7 +150,7 @@ class BanditCLIMainTests(testtools.TestCase):
         option_name = "aggregate"
         self.assertEqual(
             ini_val,
-            bandit._log_option_source(default_val, None, ini_val, option_name),
+            bandit._log_option_source(default_val, None, ini_val, option_name, set()),
         )
 
     def test_log_option_source_ini_val_with_str_default_and_no_arg_val(self):
@@ -163,7 +163,25 @@ class BanditCLIMainTests(testtools.TestCase):
         self.assertEqual(
             ini_val,
             bandit._log_option_source(
-                default_val, arg_val, ini_val, option_name
+                default_val, arg_val, ini_val, option_name, set()
+            ),
+        )
+
+    def test_log_option_source_typed_default_wins_over_ini(self):
+        # A typed command line value equal to the parser default must still
+        # win over the ini file (issue #1500).
+        default_val = "txt"
+        arg_val = "txt"
+        ini_val = "json"
+        option_name = "output_format"
+        self.assertEqual(
+            arg_val,
+            bandit._log_option_source(
+                default_val,
+                arg_val,
+                ini_val,
+                option_name,
+                {option_name},
             ),
         )
 
@@ -172,7 +190,7 @@ class BanditCLIMainTests(testtools.TestCase):
         # provided
         option_name = "aggregate"
         self.assertIsNone(
-            bandit._log_option_source(None, None, None, option_name)
+            bandit._log_option_source(None, None, None, option_name, set())
         )
 
     @mock.patch("sys.argv", ["bandit", "-c", "bandit.yaml", "test"])
